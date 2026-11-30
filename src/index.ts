@@ -9,7 +9,7 @@ import "./styles.css";
 export { PdfEditor, type PdfEditorProps } from "./components/PdfEditor";
 export { PdfReader, type PdfInfo } from "./components/PdfReader";
 export { ShortcutSettings } from "./components/ShortcutSettings";
-export { useAnnotations, type AnnotationsApi } from "./lib/useAnnotations";
+export { useAnnotations, type AnnotationsApi, type PageChange } from "./lib/useAnnotations";
 export { type Annotations, type Op, type Shape, type ShapeKind, type Stroke, type TextOp, COLORS, STROKES, TEXT_SIZES, countAnnotated, drawOp, drawOps } from "./lib/annotations";
 export { type Binding, type Mode, type Tool, type Trigger, DEFAULT_BINDINGS, loadBindings, saveBindings } from "./lib/shortcuts";
 export { loadAutoShape, saveAutoShape } from "./lib/autoshape";
