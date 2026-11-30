@@ -4,8 +4,10 @@ A small PDF editor for the web and Android, taken out of [HEIG-Kit](https://gith
 PDF, write on it, export it with what you wrote.
 
 - **Tools**: pen, highlighter, text, shapes (line, arrow, rectangle, ellipse), eraser, move, undo and redo, clear a page.
+- **Selection**: draw a loop around what you wrote (or tap it) to drag it, resize it by a corner, duplicate or remove it.
 - **Reading**: pages at the width of the window, zoom (buttons, pinch, Ctrl or ⌘ + wheel), page navigation, full screen.
 - **Mouse, finger or stylus**: once a stylus is seen, fingers only scroll; the button and the eraser end of a stylus erase.
+  The eraser shows a circle of its reach, the same in every browser.
 - **Settings** (the gear of the toolbar, kept on the device): a shortcut per tool, a key or a button of the stylus or
   of the mouse, that selects the tool or lends it while held; « Formes automatiques », where a pen stroke held still
   becomes a straight line, a circle, an ellipse or a rectangle.
@@ -20,15 +22,21 @@ The interface is in French.
 ```sh
 npm install
 npm run dev        # the standalone application on http://localhost:5190
-npm test           # shortcuts, automatic shapes, PDF export
+npm test           # annotations, shortcuts, automatic shapes, PDF export
 npm run build      # the standalone application, in dist/ (static files, any folder of any web server)
 npm run build:lib  # the library, in dist-lib/
 ```
 
 ## Use it as a library
 
-`npm run build:lib && npm pack` gives `tiny-editor-<version>.tgz` (also built by the CI, see below), to install in a
-React 19 project:
+Each `v*` tag has a release with the library as `tiny-editor-<version>.tgz` (the `tiny-editor` of the npm registry is
+another project), to install in a React 19 project:
+
+```sh
+npm install https://github.com/Cyprien-png/tiny-editor/releases/download/v0.2.0/tiny-editor-0.2.0.tgz
+```
+
+`npm run build:lib && npm pack` builds the same file here.
 
 ```tsx
 import { PdfEditor, exportPdf } from "tiny-editor";
@@ -50,6 +58,10 @@ const pdf = await exportPdf(bytes, annotations); // Uint8Array
 - pdf.js and its worker are inside the library and load when the first PDF opens. Its optional files (fonts that a PDF
   does not embed, Asian encodings, JPEG 2000) are in the `pdfjs/` folder of the package: publish it and call
   `configurePdf({ assetsUrl: "https://…/pdfjs/" })` once.
+- That folder also has `pdf.worker.min.mjs`, the worker of the version inside the library. Give its address as
+  `workerSrc` when several PDFs may be open at once: each then has a worker of its own.
+- A host that uses Tailwind 4 with the same colour names needs no style sheet of the library: it lets Tailwind read its
+  classes with `@source "../node_modules/tiny-editor/dist-lib/tiny-editor.js"` (HEIG-Kit does).
 - The style sheet is built with Tailwind 4 and comes with its reset; the colours are the CSS variables at the top of
   `src/styles.css` (`--accent`, `--surface`…), to redefine for another look.
 - Annotations are plain JSON, by page number, in coordinates relative to the page (`src/lib/annotations.ts`).
