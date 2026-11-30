@@ -18,7 +18,7 @@ function* walk(dir: string, base = ""): Generator<string> {
 }
 
 /** The files pdf.js loads at run time (fonts, character maps, decoders), published under pdfjs/ in the builds and in development. */
-function pdfjsAssets(): Plugin {
+function pdfjsAssets(worker: boolean): Plugin {
   return {
     name: "pdfjs-assets",
     configureServer(server) {
@@ -36,6 +36,8 @@ function pdfjsAssets(): Plugin {
     },
     generateBundle() {
       for (const dir of PDFJS_ASSETS) for (const rel of walk(path.join(PDFJS, dir), dir)) this.emitFile({ type: "asset", fileName: `pdfjs/${rel}`, source: readFileSync(path.join(PDFJS, rel)) });
+      // For a host that gives pdf.js its worker as a file (`workerSrc`): the very version the library was built with.
+      if (worker) this.emitFile({ type: "asset", fileName: "pdfjs/pdf.worker.min.mjs", source: readFileSync(path.join(PDFJS, "build", "pdf.worker.min.mjs")) });
     },
   };
 }
@@ -51,7 +53,7 @@ export default defineConfig(({ mode }) => {
   return {
     // Relative, so that the application runs from any folder: a sub-path of a site, the files of the Android app.
     base: "./",
-    plugins: [react(), tailwindcss(), pdfjsAssets()],
+    plugins: [react(), tailwindcss(), pdfjsAssets(lib)],
     resolve: { alias: { "#platform": path.join(ROOT, "src", "lib", lib ? "platform.lib.ts" : "platform.app.ts") } },
     worker: { format: "es" as const },
     server: { port: 5190 },
