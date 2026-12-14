@@ -33,7 +33,7 @@ Each `v*` tag has a release with the library as `tiny-editor-<version>.tgz` (the
 another project), to install in a React 19 project:
 
 ```sh
-npm install https://github.com/Cyprien-png/tiny-editor/releases/download/v0.2.0/tiny-editor-0.2.0.tgz
+npm install https://github.com/Cyprien-png/tiny-editor/releases/download/v0.2.1/tiny-editor-0.2.1.tgz
 ```
 
 `npm run build:lib && npm pack` builds the same file here.
