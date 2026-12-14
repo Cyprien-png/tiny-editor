@@ -19,6 +19,47 @@ export const HOLD_SLOP = 5;
 const MIN_LENGTH = 24;
 const MIN_SIDE = 12;
 
+/** Points closer than this to the previous one are the tremble of the hand, not the path (pixels). */
+const STEP = 4;
+/** How much of each end of an outline may overlap or overshoot the other one. */
+const OVERLAP = 0.25;
+
+const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const lengthOf = (path: Point[]) => path.reduce((sum, p, i) => (i === 0 ? 0 : sum + dist(p, path[i - 1])), 0);
+
+/**
+ * The path of a stroke without its tremble. A pen held still keeps sending points around where it stands: added up,
+ * they would make a straight line look far longer than the way from its start to its end.
+ */
+function pathOf(points: number[], W: number, H: number): Point[] {
+  const all: Point[] = [];
+  for (let i = 0; i < points.length; i += 2) all.push([points[i] * W, points[i + 1] * H]);
+  const end = all[all.length - 1];
+  // Two points of the same hold are each within its slop of where it began: twice that between them.
+  let last = all.length - 1;
+  while (last > 1 && dist(all[last - 1], end) <= 2 * HOLD_SLOP) last--;
+  const path = [all[0]];
+  for (let i = 1; i < last; i++) if (dist(all[i], path[path.length - 1]) >= STEP) path.push(all[i]);
+  if (all.length > 1) path.push(end);
+  return path;
+}
+
+/**
+ * An outline from where its two ends meet: a hand that closes a circle often goes on past its start, or misses it by
+ * the side. The closest points of its first and last parts are its real ends.
+ */
+function closed(path: Point[], length: number): Point[] {
+  const at = [0];
+  for (let i = 1; i < path.length; i++) at.push(at[i - 1] + dist(path[i], path[i - 1]));
+  let [from, to, best] = [0, path.length - 1, dist(path[0], path[path.length - 1])];
+  for (let i = 0; i < path.length && at[i] <= OVERLAP * length; i++)
+    for (let j = path.length - 1; j > i && at[j] >= (1 - OVERLAP) * length; j--) {
+      const d = dist(path[i], path[j]);
+      if (d < best) [from, to, best] = [i, j, d];
+    }
+  return path.slice(from, to + 1);
+}
+
 /**
  * The shape a stroke looks like on a page of `W` × `H` pixels, or nothing when it looks like none.
  * A stroke that goes almost straight from its start to its end is a line. A stroke that comes back near its start is a
@@ -26,37 +67,30 @@ const MIN_SIDE = 12;
  * an outline nearly as wide as high becomes a circle or a square.
  */
 export function recognize(points: number[], W: number, H: number): Snap | undefined {
-  const n = points.length / 2;
-  if (n < 2) return undefined;
-  const px = (i: number) => points[2 * i] * W;
-  const py = (i: number) => points[2 * i + 1] * H;
-  let length = 0;
-  let [left, right, top, bottom] = [px(0), px(0), py(0), py(0)];
-  for (let i = 1; i < n; i++) {
-    length += Math.hypot(px(i) - px(i - 1), py(i) - py(i - 1));
-    left = Math.min(left, px(i));
-    right = Math.max(right, px(i));
-    top = Math.min(top, py(i));
-    bottom = Math.max(bottom, py(i));
-  }
+  const n = points.length;
+  if (n < 4) return undefined;
+  const path = pathOf(points, W, H);
+  const length = lengthOf(path);
   if (length < MIN_LENGTH) return undefined;
-  const [x1, y1, x2, y2] = [px(0), py(0), px(n - 1), py(n - 1)];
+  const [[x1, y1], [x2, y2]] = [path[0], path[path.length - 1]];
   const chord = Math.hypot(x2 - x1, y2 - y1);
 
   if (chord >= 0.8 * length) {
-    let off = 0;
-    for (let i = 1; i < n - 1; i++) off = Math.max(off, Math.abs((x2 - x1) * (y1 - py(i)) - (x1 - px(i)) * (y2 - y1)) / chord);
-    if (off <= Math.max(6, 0.1 * chord)) return { t: "line", a: [points[0], points[1]], b: [points[2 * n - 2], points[2 * n - 1]] };
+    const off = Math.max(...path.map(([x, y]) => Math.abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / chord));
+    if (off <= Math.max(6, 0.1 * chord)) return { t: "line", a: [points[0], points[1]], b: [points[n - 2], points[n - 1]] };
     return undefined;
   }
 
+  const outline = closed(path, length);
+  const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   let [w, h] = [right - left, bottom - top];
-  if (w < MIN_SIDE || h < MIN_SIDE || chord > 0.3 * Math.hypot(w, h)) return undefined;
+  if (w < MIN_SIDE || h < MIN_SIDE || dist(outline[0], outline[outline.length - 1]) > 0.3 * Math.hypot(w, h)) return undefined;
   let area = 0;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    area += px(i) * py(j) - px(j) * py(i);
-  }
+  outline.forEach(([x, y], i) => {
+    const [nx, ny] = outline[(i + 1) % outline.length];
+    area += x * ny - nx * y;
+  });
   const fill = Math.abs(area) / 2 / (w * h);
   const t = fill >= 0.87 ? "rect" : fill >= 0.62 ? "ellipse" : undefined;
   if (!t) return undefined;

@@ -52,6 +52,26 @@ test("a boxy outline becomes a rectangle, a triangle nothing", () => {
   assert.equal(recognize(stroke(along([[100, 300], [250, 100], [400, 300], [100, 300]])), W, H), undefined);
 });
 
+test("a pen that trembles while it is held still gives its shape", () => {
+  // Half a second of a stylus standing still: a hundred points, all around the end of the stroke.
+  const held = ([x, y]: [number, number]): [number, number][] => Array.from({ length: 100 }, (_, i) => [x + 2 * Math.sin(i * 2.1), y + 2 * Math.cos(i * 1.3)]);
+  for (const size of [40, 100, 300]) {
+    const line = Array.from({ length: 21 }, (_, i) => [100 + (i * size) / 20, 200 + (i * size) / 40] as [number, number]);
+    assert.equal(recognize(stroke([...line, ...held(line[20])]), W, H)?.t, "line", `line of ${size} px`);
+    const round = oval(300, 400, size / 2, size / 2);
+    assert.equal(recognize(stroke([...round, ...held(round[59])]), W, H)?.t, "ellipse", `circle of ${size} px`);
+  }
+});
+
+test("a circle that goes on past its start, or is not quite closed, is a circle", () => {
+  for (const turns of [0.9, 1, 1.1, 1.2, 1.3]) {
+    const circle = recognize(stroke(oval(300, 400, 100, 100, turns), 2), W, H);
+    assert.equal(circle?.t, "ellipse", `${turns} turns`);
+    const [l, t, r, b] = px(circle!);
+    assert.ok(Math.abs(r - l - 200) <= 10 && Math.abs(b - t - 200) <= 10, `${turns} turns`);
+  }
+});
+
 test("sliding after the hold moves the end of a line and resizes the other shapes around their centre", () => {
   const line = adjust({ t: "line", a: [0.1, 0.1], b: [0.5, 0.2] }, [0.5, 0.2], [0.6, 0.4], W, H);
   assert.deepEqual(line, { t: "line", a: [0.1, 0.1], b: [0.6, 0.4] });
